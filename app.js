@@ -9,12 +9,6 @@ const openApiDocumentation = require('./openapi.json');
 
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiDocumentation));
 
-const list = [
-    {id: 1, title: "Task 1", description: "Go to the gym", done: false},
-    {id: 2, title: "Task 2", description: "Do the Laundry", done: false},
-    {id: 3, title: "Task 3", description: "Finish Dawnbringer", done: false}
-];
-
 app.get('/', (req, res) => {
     res.status(200).json({ "name": "Task API", "version": "1.0", "endpoints": ["/tasks"] });
 });
@@ -52,36 +46,33 @@ app.post('/tasks', (req, res) => {
     res.status(201).json(asTask(selectTask.get(lastInsertRowid)));
 });
 
-app.put('/tasks/:id', (req, res) => {
-    const taskId = parseInt(req.params.id);
-    const task = list.find(t=> t.id === taskId);
+const updateTask = db.prepare('UPDATE tasks SET title = ?, description = ?, done = ? WHERE id = ?');
+const deleteTask = db.prepare('DELETE FROM tasks WHERE id = ?');
 
-    if(!task) {
-        res.status(404).json({ "error": `Task ${taskId} not found` });
-        return;
-    }
-    if (!req.body.title){
-        res.status(400).json({ "error": "Title is required" });
-        return;
-    }
-    
-    task.title = req.body.title || task.title;
-    task.description = req.body.description || task.description;
-    task.done = req.body.done !== undefined ? req.body.done : task.done;
-    res.status(200).json(task);
+app.put('/tasks/:id', (req, res) => {
+    const id = parseInt(req.params.id);
+    const task = selectTask.get(id);
+    if (!task) return res.status(404).json({ error: 'Task not found' });
+    const body = req.body;
+    if (!validTitle(body)) return res.status(400).json({ error: 'Title is required' });
+    if (body.done !== undefined && typeof body.done !== 'boolean')
+        return res.status(400).json({ error: 'done must be a boolean' });
+    if (body.description !== undefined && typeof body.description !== 'string')
+        return res.status(400).json({ error: 'description must be a string' });
+
+    updateTask.run(body.title, body.description || task.description, Number(body.done ?? task.done), id);
+    res.json(asTask(selectTask.get(id)));
 });
 
 app.delete('/tasks/:id', (req, res) => {
-    const taskId = parseInt(req.params.id);
-    const index = list.findIndex(t => t.id === taskId);
+    if (!deleteTask.run(parseInt(req.params.id)).changes)
+        return res.status(404).json({ error: 'Task not found' });
+    res.status(204).end();
+});
 
-    if (index === -1) {
-        res.status(404).json({ "error": `Task ${taskId} not found` });
-        return;
-    }   
-
-    list.splice(index, 1);
-    res.status(204).send();
+app.use((err, req, res, next) => {
+    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' });
+    next(err);
 });
 
 app.listen(port, () => {
