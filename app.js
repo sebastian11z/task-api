@@ -23,18 +23,21 @@ app.get('/health', (req,res) => {
     res.status(200).json({ "status": "ok" });
 });
 
+const selectTask = db.prepare('SELECT * FROM tasks WHERE id = ?');
+const selectAll = db.prepare('SELECT * FROM tasks ORDER BY id');
+
+function asTask(row) {
+    return { ...row, done: Boolean(row.done) };
+}
+
 app.get('/tasks', (req, res) => {
-    res.status(200).json(list);
+    res.json(selectAll.all().map(asTask));
 });
 
 app.get('/tasks/:id', (req, res) => {
-    const taskId = parseInt(req.params.id);
-    const task = list.find(t => t.id === taskId);
-    if (!task) {
-        res.status(404).json({ "error": `Task ${taskId} not found` });
-        return;
-    }
-    res.status(200).json(task);
+    const task = selectTask.get(parseInt(req.params.id));
+    if (!task) return res.status(404).json({ error: 'Task not found' });
+    res.json(asTask(task));
 });
 
 app.post('/tasks', (req, res) => {
