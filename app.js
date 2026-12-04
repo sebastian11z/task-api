@@ -40,16 +40,16 @@ app.get('/tasks/:id', (req, res) => {
     res.json(asTask(task));
 });
 
-app.post('/tasks', (req, res) => {
-    const title = req.body.title;
-    if(!title) {
-        res.status(400).json({ "error": "Title is required" }); 
-        return;
-    }
+const insertTask = db.prepare('INSERT INTO tasks (title, done) VALUES (?, 0)');
 
-    const newTask ={id: list.length +1, title: title, description: "", done: false};
-    list.push(newTask);
-    res.status(201).json(newTask);
+function validTitle(body) {
+    return typeof body?.title === 'string' && body.title.trim().length > 0;
+}
+
+app.post('/tasks', (req, res) => {
+    if (!validTitle(req.body)) return res.status(400).json({ error: 'Title is required' });
+    const { lastInsertRowid } = insertTask.run(req.body.title);
+    res.status(201).json(asTask(selectTask.get(lastInsertRowid)));
 });
 
 app.put('/tasks/:id', (req, res) => {
