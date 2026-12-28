@@ -1,85 +1,21 @@
+require('dotenv').config();
 const express = require('express');
-const app = express();
-const port = 3000;
-app.use(express.json());
-
 const swaggerUi = require('swagger-ui-express');
-const openApiDocumentation = require('./openapi.json');
-
-app.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiDocumentation));
-
-const list = [
-    {id: 1, title: "Task 1", description: "Go to the gym", done: false},
-    {id: 2, title: "Task 2", description: "Do the Laundry", done: false},
-    {id: 3, title: "Task 3", description: "Finish Dawnbringer", done: false}
-];
-
-app.get('/', (req, res) => {
-    res.status(200).json({ "name": "Task API", "version": "1.0", "endpoints": ["/tasks"] });
-});
-
-app.get('/health', (req,res) => {
-    res.status(200).json({ "status": "ok" });
-});
-
-app.get('/tasks', (req, res) => {
-    res.status(200).json(list);
-});
-
-app.get('/tasks/:id', (req, res) => {
-    const taskId = parseInt(req.params.id);
-    const task = list.find(t => t.id === taskId);
-    if (!task) {
-        res.status(404).json({ "error": `Task ${taskId} not found` });
-        return;
-    }
-    res.status(200).json(task);
-});
-
-app.post('/tasks', (req, res) => {
-    const title = req.body.title;
-    if(!title) {
-        res.status(400).json({ "error": "Title is required" }); 
-        return;
-    }
-
-    const newTask ={id: list.length +1, title: title, description: "", done: false};
-    list.push(newTask);
-    res.status(201).json(newTask);
-});
-
-app.put('/tasks/:id', (req, res) => {
-    const taskId = parseInt(req.params.id);
-    const task = list.find(t=> t.id === taskId);
-
-    if(!task) {
-        res.status(404).json({ "error": `Task ${taskId} not found` });
-        return;
-    }
-    if (!req.body.title){
-        res.status(400).json({ "error": "Title is required" });
-        return;
-    }
-    
-    task.title = req.body.title || task.title;
-    task.description = req.body.description || task.description;
-    task.done = req.body.done !== undefined ? req.body.done : task.done;
-    res.status(200).json(task);
-});
-
-app.delete('/tasks/:id', (req, res) => {
-    const taskId = parseInt(req.params.id);
-    const index = list.findIndex(t => t.id === taskId);
-
-    if (index === -1) {
-        res.status(404).json({ "error": `Task ${taskId} not found` });
-        return;
-    }   
-
-    list.splice(index, 1);
-    res.status(204).send();
-});
-
-app.listen(port, () => {
-  console.log(`Example app listening on port ${port}`);
-});
+const apiSpec = require('./openapi.json');
+const repo = require('./repository');
+const app = express();
+const port = Number(process.env.PORT || 3000);
+app.use(express.json());
+app.use('/docs', swaggerUi.serve, swaggerUi.setup(apiSpec));
+app.get('/', (req, res) => res.json({ name: 'Task API', version: '1.0', endpoints: ['/tasks'] }));
+app.get('/health', (req, res) => res.json({ status: 'ok' }));
+const validId = (id) => /^[1-9]\d*$/.test(id) && Number(id) <= 2147483647;
+const notFound = (res) => res.status(404).json({ error: 'Task not found' });
+app.get('/tasks', async (req, res) => res.json(await repo.all()));
+app.get('/tasks/:id', async (req, res) => { if (!validId(req.params.id)) return notFound(res); const task = await repo.get(Number(req.params.id)); return task ? res.json(task) : notFound(res); });
+app.post('/tasks', async (req, res) => { if (!req.body || typeof req.body.title !== 'string' || !req.body.title.trim()) return res.status(400).json({ error: 'Title is required' }); return res.status(201).json(await repo.create(req.body.title)); });
+app.put('/tasks/:id', async (req, res) => { if (!validId(req.params.id)) return notFound(res); const body = req.body || {}; if (body.title !== undefined && (typeof body.title !== 'string' || !body.title.trim())) return res.status(400).json({ error: 'Title must be a non-empty string' }); if (body.done !== undefined && typeof body.done !== 'boolean') return res.status(400).json({ error: 'Done must be a boolean' }); const task = await repo.update(Number(req.params.id), body.title, body.done); return task ? res.json(task) : notFound(res); });
+app.delete('/tasks/:id', async (req, res) => { if (!validId(req.params.id)) return notFound(res); return await repo.remove(Number(req.params.id)) ? res.status(204).send() : notFound(res); });
+app.use((err, req, res, next) => { if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' }); console.error(err); return res.status(500).json({ error: 'Internal server error' }); });
+if (!process.env.DATABASE_URL) { console.error('DATABASE_URL is required'); process.exit(1); }
+repo.init().then(() => app.listen(port, () => console.log(`Task API listening on port ${port}`))).catch((error) => { console.error('Database initialization failed:', error.message); repo.close().finally(() => { process.exitCode = 1; }); });
