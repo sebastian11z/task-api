@@ -57,7 +57,7 @@ Stop with `docker compose down`. The named `pgdata` volume survives; restarting 
 | GET | /tasks | List tasks (200) |
 | GET | /tasks/:id | One task (200); missing ID (404) |
 | POST | /tasks | Create a task (201); invalid title (400) |
-| PUT | /tasks/:id | Update title and/or boolean done (200); invalid body (400); missing ID (404) |
+| PUT | `/tasks/:id` | Update required title and optional description/done (200); invalid body (400); missing ID (404) |
 | DELETE | /tasks/:id | Delete (204); missing ID (404) |
 | GET | /health | App status (200) |
 | GET | /docs | Swagger UI |
@@ -68,10 +68,10 @@ Run `curl.exe -i http://localhost:3000/tasks` on Windows (or `curl -i` elsewhere
 
 ### Verification
 
-On 28 December 2026, `curl.exe -i http://localhost:3000/tasks` returned `HTTP/1.1 200 OK` with this JSON body:
+On 28 December 2026, a merge test on port 3001 returned `HTTP/1.1 200 OK` for `curl.exe -i http://localhost:3001/tasks` with this JSON body:
 
 ```json
-[{"id":1,"title":"Task 1: Go to the gym","done":false},{"id":2,"title":"Task 2: Do the Laundry","done":false},{"id":3,"title":"Task 3: Finish Dawnbreaker","done":false}]
+[{"id":1,"title":"Task 1: Go to the gym","description":"","done":false},{"id":2,"title":"Task 2: Do the Laundry","description":"","done":false},{"id":3,"title":"Task 3: Finish Dawnbreaker","description":"","done":false}]
 ```
 
 A test task was created as ID 4 and updated to `done: true`. It was still present after `docker compose down` and `docker compose up -d`. Deleting it returned 204, and a subsequent GET returned 404. The database screenshot below was taken after the restart and before the test task was deleted.

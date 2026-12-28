@@ -143,7 +143,7 @@
 			},
 			"Error": {
 				"type": "object",
-				"properties": { "error": { "type": "string", "example": "Task 99 not found" } }
+				"properties": { "error": { "type": "string", "example": "Task not found" } }
 			}
 		},
 		"responses": {
