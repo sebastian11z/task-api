@@ -1,10 +1,10 @@
 # Task API · Login and protected routes
 
-This Express app adds email/password accounts and authenticated profiles to the FlyRank task API. Supabase Auth manages credentials and sessions. PostgreSQL stores the original task list. This branch is the AI-generated reference implementation for the A4 exercise.
+This Express app adds email/password accounts and authenticated profiles to the FlyRank task API. Supabase Auth manages credentials and sessions. PostgreSQL stores the original task list. The A4 authentication implementation was generated with AI.
 
 ## Run the auth API
 
-1. Clone this branch with `git clone --branch a4/auth-ai-reference https://github.com/sebastian11z/task-api.git` and enter `task-api`.
+1. Clone the repository with `git clone https://github.com/sebastian11z/task-api.git` and enter `task-api`.
 2. Start Docker Desktop. Copy `.env.example` to `.env`. In PowerShell, use `Copy-Item .env.example .env`.
 3. Set `SUPABASE_URL` to your practice project's URL and `SUPABASE_KEY` to its **publishable** or legacy **anon** key. The example includes the PostgreSQL settings and port for Compose. For a local Supabase CLI project on Docker Desktop, use `http://host.docker.internal:54321` as the URL and the public key from `supabase status`.
 4. Enable email/password sign-in. To test immediate login after signup, turn off **Confirm email** in your dedicated practice project. If confirmation is enabled, confirm the address before logging in.
