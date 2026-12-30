@@ -6,6 +6,7 @@ const repo = require('./repository');
 const app = express();
 const port = Number(process.env.PORT || 3000);
 app.use(express.json());
+app.use(require('./auth').authRoutes());
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(apiSpec));
 app.get('/', (req, res) => res.json({ name: 'Task API', version: '1.0', endpoints: ['/tasks'] }));
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
