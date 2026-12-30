@@ -12,6 +12,21 @@ export const detailPath = /^\/catalogue\/([a-z0-9_-]+_\d+)\/index\.html$/;
 export function createLoader(cacheDir, stats, request = fetch) {
   let lastRequest = -Infinity;
 
+  async function download(url) {
+    const wait = 550 - (performance.now() - lastRequest);
+    if (wait > 0) await sleep(Math.ceil(wait));
+    lastRequest = performance.now();
+    stats.request_attempts++;
+    const response = await request(url, {
+      headers: { 'User-Agent': userAgent }, signal: AbortSignal.timeout(8000), redirect: 'manual'
+    });
+    if (response.status !== 200) {
+      await response.body?.cancel();
+      throw Object.assign(new Error('HTTP ' + response.status), { status: response.status });
+    }
+    return response.text();
+  }
+
   return async function load(url) {
     const target = new URL(url);
     const catalogue = cataloguePath.exec(target.pathname);
@@ -31,17 +46,17 @@ export function createLoader(cacheDir, stats, request = fetch) {
       if (error.code !== 'ENOENT') throw error;
     }
 
-    const wait = 550 - (performance.now() - lastRequest);
-    if (wait > 0) await sleep(Math.ceil(wait));
-    lastRequest = performance.now();
-    const response = await request(url, {
-      headers: { 'User-Agent': userAgent }, signal: AbortSignal.timeout(8000), redirect: 'manual'
-    });
-    if (response.status !== 200) {
-      await response.body?.cancel();
-      throw Object.assign(new Error('HTTP ' + response.status), { status: response.status });
+    let html;
+    try {
+      html = await download(url);
+    } catch (error) {
+      const retryable = error.name === 'TimeoutError' || (error.status >= 500 && error.status <= 599);
+      if (!retryable) throw error;
+      stats.retries++;
+      console.warn('RETRY', url, error.message);
+      await sleep(600);
+      html = await download(url);
     }
-    const html = await response.text();
     const temporary = file + '.' + randomUUID() + '.tmp';
     await writeFile(temporary, html);
     await rename(temporary, file);

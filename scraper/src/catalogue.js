@@ -12,25 +12,35 @@ function link(href, base, allowed) {
   return url.href;
 }
 
-export async function discover(load, stats) {
+export async function discover(load, stats, failed) {
   const books = new Map();
   let page = firstPage;
   for (let number = 1; number <= 3; number++) {
-    const { html } = await load(page);
-    const $ = parse(html);
-    const products = $('article.product_pod');
-    if (!products.length) throw new Error('No product cards on ' + page);
-    for (const product of products) {
-      const url = link($(product).find('h3 a').attr('href'), page, detailPath);
-      stats.discovered++;
-      if (!books.has(url)) books.set(url, page);
-    }
-    stats.catalogue_pages++;
-    if (number < 3) {
-      page = link($('li.next a').attr('href'), page, cataloguePath);
-      if (new URL(page).pathname !== '/catalogue/page-' + (number + 1) + '.html') {
-        throw new Error('Unexpected next page: ' + page);
+    try {
+      const { html } = await load(page);
+      const $ = parse(html);
+      const products = $('article.product_pod');
+      if (!products.length) throw new Error('No product cards on ' + page);
+      for (const product of products) {
+        const href = $(product).find('h3 a').attr('href');
+        try {
+          const url = link(href, page, detailPath);
+          stats.discovered++;
+          if (!books.has(url)) books.set(url, page);
+        } catch (error) {
+          failed(page, error, href || '(missing book link)');
+        }
       }
+      stats.catalogue_pages++;
+      if (number < 3) {
+        page = link($('li.next a').attr('href'), page, cataloguePath);
+        if (new URL(page).pathname !== '/catalogue/page-' + (number + 1) + '.html') {
+          throw new Error('Unexpected next page: ' + page);
+        }
+      }
+    } catch (error) {
+      failed(page, error);
+      break;
     }
   }
   return books;
