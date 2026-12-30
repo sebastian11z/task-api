@@ -15,6 +15,8 @@ services:
   app:
     build: .
     environment:
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_KEY: ${SUPABASE_KEY:-}
       DATABASE_URL: ${DATABASE_URL}
       PORT: ${PORT:-3000}
     ports:
