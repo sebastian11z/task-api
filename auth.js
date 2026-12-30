@@ -58,11 +58,27 @@ function authRoutes(getAuth = createAuth) {
     next();
   }
 
-  router.get('/protected/profile', bearer, client, async (req, res) => {
+  const requireUser = [bearer, client, async (req, res, next) => {
     const { data, error } = await res.locals.auth.getUser(res.locals.token);
     if (error || !data.user) return providerError(res, error, 401, 'Invalid or expired token');
-    const { id, email, created_at } = data.user;
+    res.locals.user = data.user;
+    next();
+  }];
+
+  router.get('/protected/profile', requireUser, (req, res) => {
+    const { id, email, created_at } = res.locals.user;
     res.json({ id, email, created_at });
+  });
+
+  router.get('/protected/dashboard', requireUser, (req, res) => {
+    res.json({ user_id: res.locals.user.id, message: 'Welcome to your dashboard.' });
+  });
+
+  router.post('/auth/logout', requireUser, async (req, res) => {
+    // This SDK overload sends the caller's JWT to /logout without a stored client session.
+    const { error } = await res.locals.auth.admin.signOut(res.locals.token, 'local');
+    if (error) return providerError(res, error, 401, 'Invalid or expired token');
+    res.status(204).end();
   });
 
   return router;
