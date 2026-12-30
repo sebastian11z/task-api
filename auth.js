@@ -58,8 +58,11 @@ function authRoutes(getAuth = createAuth) {
     next();
   }
 
-  router.get('/protected/profile', bearer, (req, res) => {
-    res.status(503).json({ error: 'Token verification unavailable' });
+  router.get('/protected/profile', bearer, client, async (req, res) => {
+    const { data, error } = await res.locals.auth.getUser(res.locals.token);
+    if (error || !data.user) return providerError(res, error, 401, 'Invalid or expired token');
+    const { id, email, created_at } = data.user;
+    res.json({ id, email, created_at });
   });
 
   return router;
