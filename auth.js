@@ -45,6 +45,23 @@ function authRoutes(getAuth = createAuth) {
     res.json({ access_token, refresh_token });
   });
 
+  router.get('/public/info', (req, res) => {
+    res.json({ message: 'Welcome stranger! This info is public.' });
+  });
+
+  function bearer(req, res, next) {
+    const match = /^Bearer +([^\s,]+)$/i.exec(req.get('Authorization') || '');
+    if (!match) {
+      return res.set('WWW-Authenticate', 'Bearer').status(401).json({ error: 'Access token required' });
+    }
+    res.locals.token = match[1];
+    next();
+  }
+
+  router.get('/protected/profile', bearer, (req, res) => {
+    res.status(503).json({ error: 'Token verification unavailable' });
+  });
+
   return router;
 }
 
